@@ -67,7 +67,7 @@ export interface AccountActivity {
   id: number;
   account_id: string | null;
   account: string;
-  action: 'code' | 'copy' | 'password' | 'create' | 'update' | 'delete' | 'offline';
+  action: 'code' | 'copy' | 'password' | 'create' | 'update' | 'delete' | 'offline' | 'qr';
   user_email: string | null;
   at: string;
 }
@@ -182,6 +182,14 @@ export function parseOtpAuth(uri: string): OtpDraft {
     digits: Number(p.get('digits')) || 6,
     period: Number(p.get('period')) || 30,
   };
+}
+
+/** the otpauth:// link an authenticator app reads from a QR — the reverse of parseOtpAuth */
+export function otpAuthUri(d: OtpDraft): string {
+  const name = encodeURIComponent(d.issuer ? `${d.issuer}:${d.label}` : d.label).replace(/%3A/g, ':');
+  const p = new URLSearchParams({ secret: d.secret, ...(d.issuer && { issuer: d.issuer }), algorithm: d.algorithm, digits: String(d.digits), period: String(d.period) });
+  // %20, not +: some authenticator apps show a + in the name as is
+  return `otpauth://totp/${name}?${p.toString().replace(/\+/g, '%20')}`;
 }
 
 /** minimal protobuf reader for Google Authenticator's "Transfer accounts" QR */

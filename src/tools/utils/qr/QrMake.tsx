@@ -7,7 +7,7 @@ import { nf } from '../../../lib/format';
 import { CopyButton } from './CopyButton';
 import { BANKS } from './lib/banks';
 import { ascii, buildVietQr, type VietQrInput } from './lib/emvco';
-import { copyPng, qrPng, type Ecc } from './lib/qrImage';
+import { copyPng, qrPng, type Ecc } from '../../../lib/qrImage';
 
 type Mode = 'vietqr' | 'text';
 const OTHER = 'other';

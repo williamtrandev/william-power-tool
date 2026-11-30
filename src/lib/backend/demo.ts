@@ -201,6 +201,14 @@ export function demoBackend(): Backend {
       const opt = { algorithm: a.otp_algorithm, digits: a.otp_digits, period: a.otp_period };
       return { code: await totp(a.otp_secret, opt), next_code: await totp(a.otp_secret, { ...opt, at: Date.now() + a.otp_period * 1000 }), remaining: secondsLeft(a.otp_period), period: a.otp_period };
     },
+    async acctOtp(aid) {
+      const s = read();
+      const a = (s.accounts ?? []).find((x) => x.id === aid);
+      if (!a || !canManage(s, a)) throw deny();
+      if (!a.otp_secret) throw new Error('Tài khoản này chưa có OTP');
+      logAcct(s, a, 'qr');
+      return { issuer: a.system, label: a.env ? `${a.username} (${a.env})` : a.username, secret: a.otp_secret, algorithm: a.otp_algorithm, digits: a.otp_digits, period: a.otp_period };
+    },
     async acctCodes(ids) {
       const s = read();
       if (!member(s)) throw deny();

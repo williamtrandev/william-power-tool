@@ -183,6 +183,7 @@ export function withCache(b: Backend, store: CacheStore): Backend {
     // no saved copy: passwords stay on the server. Just don't wait out the timeout again right after one
     acctPassword: (id: string) => codes(() => b.acctPassword(id), () => null),
     acctCode: (id: string) => codes(() => b.acctCode(id), (saved) => codeOf(saved[id])),
+    acctOtp: (id: string) => codes(() => b.acctOtp(id), () => null),
     async acctCodes(ids: string[]) {
       const rows = await codes(
         () => b.acctCodes(ids),

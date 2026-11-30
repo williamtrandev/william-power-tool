@@ -773,3 +773,26 @@ update public.ot_entries e set task = d.label
   from public.ot_days d
  where e.work_date = d.work_date and e.task = ''
    and not exists (select 1 from public.ot_entries x where x.person_id = e.person_id and x.work_date = e.work_date and x.task = d.label);
+
+-- ── accounts: show the OTP QR again ──────────────────────────────────────────
+-- the OTP secret, to scan it into another authenticator app: whoever may edit the account only (they could replace
+-- it anyway); every look is logged as 'qr'
+alter table public.team_account_log drop constraint if exists team_account_log_action_check;
+alter table public.team_account_log add constraint team_account_log_action_check
+  check (action in ('code', 'copy', 'password', 'create', 'update', 'delete', 'offline', 'qr'));
+
+create or replace function public.acct_otp(aid uuid)
+  returns table (system text, env text, username text, secret text, algorithm text, digits int, period int)
+  language plpgsql security definer set search_path = public
+  as $$
+declare a public.team_accounts;
+begin
+  if not public.can_manage_account(aid) then raise exception 'not allowed' using errcode = '42501'; end if;
+  select * into a from public.team_accounts t where t.id = aid;
+  if a.otp_secret is null then raise exception 'no otp stored'; end if;
+  insert into public.team_account_log (account_id, account, action, user_email) values (a.id, public.account_name(a), 'qr', public.current_email());
+  return query select a.system, a.env, a.username, a.otp_secret, a.otp_algorithm, a.otp_digits, a.otp_period;
+end $$;
+
+revoke execute on function public.acct_otp(uuid) from anon, public;
+grant execute on function public.acct_otp(uuid) to authenticated;

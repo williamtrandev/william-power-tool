@@ -1,6 +1,6 @@
 import type { Command, CommandInput, HistoryRow } from '../commands';
 import type { OtChange, OtEntry, OtInput, OtMonth, OtPerson, OtPersonInput } from '../ot';
-import type { AccountActivity, AccountCode, AccountInput, AheadCodes, OtpCode, TeamAccount } from '../otp';
+import type { AccountActivity, AccountCode, AccountInput, AheadCodes, OtpCode, OtpDraft, TeamAccount } from '../otp';
 import type { OutboxState } from './outbox';
 
 export type MemberStatus = 'pending' | 'approved' | 'blocked';
@@ -69,6 +69,8 @@ export interface Backend {
   acctList(): Promise<TeamAccount[]>;
   acctPassword(id: string): Promise<string>;
   acctCode(id: string): Promise<OtpCode>;
+  /** the OTP secret, to show its QR again — whoever may edit the account; logged */
+  acctOtp(id: string): Promise<OtpDraft>;
   /** current + next code of every given account the user may use; seeing is logged at most hourly */
   acctCodes(ids: string[]): Promise<AccountCode[]>;
   /** the codes of the next 4 hours, for putting in an OTP while the server cannot be reached; logged at most hourly */

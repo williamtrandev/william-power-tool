@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient, type SupportedStorage } from '@supabase/supabase-js';
 import type { Command, HistoryRow } from '../commands';
 import type { OtChange, OtEntry, OtPerson } from '../ot';
-import type { AccountActivity, AccountCode, AheadCodes, OtpCode, TeamAccount } from '../otp';
+import type { AccountActivity, AccountCode, AheadCodes, OtpAlgorithm, OtpCode, TeamAccount } from '../otp';
 import { friendly, isNetworkError, OfflineError } from './errors';
 import type { Backend, DirectoryEntry, Member, User } from './types';
 
@@ -134,6 +134,13 @@ export function supabaseBackend(url: string, anonKey: string, storage?: Supporte
       const row = (Array.isArray(data) ? data[0] : data) as OtpCode | undefined;
       if (!row) throw new Error('Không lấy được mã');
       return row;
+    },
+    async acctOtp(id) {
+      const { data, error } = await sb.rpc('acct_otp', { aid: id });
+      if (error) throw friendly(error);
+      const r = (Array.isArray(data) ? data[0] : data) as { system: string; env: string; username: string; secret: string; algorithm: OtpAlgorithm; digits: number; period: number } | undefined;
+      if (!r) throw new Error('Không lấy được mã QR');
+      return { issuer: r.system, label: r.env ? `${r.username} (${r.env})` : r.username, secret: r.secret, algorithm: r.algorithm, digits: r.digits, period: r.period };
     },
     async acctCodes(ids) {
       if (!ids.length) return [];

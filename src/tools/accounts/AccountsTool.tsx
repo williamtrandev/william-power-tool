@@ -33,6 +33,7 @@ import { envKey, envRank, isProd, parseOtpText, readQrFile, systemKey, type Acco
 import { Modal } from '../../components/Modal';
 import { AccountEditor, envDot, groupCode } from './AccountEditor';
 import { ExtensionModal } from './ExtensionModal';
+import { OtpQrDialog } from './OtpQrDialog';
 
 const ACCENTS = ['#2563eb', '#7c3aed', '#0d9488', '#db2777', '#ea580c', '#16a34a', '#0891b2', '#9333ea'];
 const tint = (s: string) => {
@@ -363,10 +364,11 @@ function AccountRow({
   onDelete: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
+  const [qr, setQr] = useState(false);
   const share = shareOf(acc);
   const ownLink = acc.url && acc.url !== envLink;
   return (
-    <div data-acc className="group/row flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 hover:bg-surface-3/30 md:grid md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(12.5rem,auto)_5.5rem]">
+    <div data-acc className="group/row flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 hover:bg-surface-3/30 md:grid md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(12.5rem,auto)_7.25rem]">
       <div className="min-w-0 basis-full md:basis-auto">
         <div className="flex min-w-0 items-center gap-0.5">
           <span className="truncate font-mono text-[13.5px] font-semibold text-fg" title={acc.username}>
@@ -403,6 +405,11 @@ function AccountRow({
             </Button>
           ) : (
             <>
+              {acc.has_otp && (
+                <IconBtn label="Hiện mã QR OTP để quét" onClick={() => setQr(true)}>
+                  <QrCode size={14} />
+                </IconBtn>
+              )}
               <IconBtn label="Sửa" onClick={onEdit}>
                 <Pencil size={14} />
               </IconBtn>
@@ -412,6 +419,7 @@ function AccountRow({
             </>
           ))}
       </div>
+      {qr && <OtpQrDialog acc={acc} backend={backend} onClose={() => setQr(false)} />}
     </div>
   );
 }
@@ -465,6 +473,7 @@ const ACTION: Record<AccountActivity['action'], { label: string; cls: string }> 
   update: { label: 'sửa', cls: 'bg-surface-3 text-fg-2' },
   delete: { label: 'xoá', cls: 'bg-error/12 text-error' },
   offline: { label: 'tải mã OTP dùng offline', cls: 'bg-accent-soft text-accent' },
+  qr: { label: 'xem mã QR OTP', cls: 'bg-warn/12 text-warn' },
 };
 
 function ActivityDialog({ backend, admin, onClose }: { backend: Backend; admin: boolean; onClose: () => void }) {

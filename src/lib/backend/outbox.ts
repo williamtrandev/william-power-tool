@@ -430,6 +430,10 @@ export function withOutbox(b: Backend, store: CacheStore): Backend {
       if (isLocal(real(id))) throw new OfflineError();
       return b.acctCode(real(id));
     },
+    async acctOtp(id) {
+      if (isLocal(real(id))) throw new OfflineError();
+      return b.acctOtp(real(id));
+    },
     async acctCodes(list) {
       return b.acctCodes(list.map(real).filter((id) => !isLocal(id)));
     },
