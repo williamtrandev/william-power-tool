@@ -1,13 +1,14 @@
 import clsx from 'clsx';
-import { GitCompareArrows, KeyRound, QrCode, ScanLine } from 'lucide-react';
+import { GitCompareArrows, KeyRound, QrCode, ScanLine, Zap } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Segmented } from '../../components/ui';
+import { ApiSection } from './api/ApiSection';
 import { CompareSection } from './compare/CompareSection';
 import { QrMake } from './qr/QrMake';
 import { QrRead } from './qr/QrRead';
 import { WataneSection } from './watane/WataneSection';
 
-export type Section = 'qr-read' | 'qr-make' | 'watane' | 'excel-compare';
+export type Section = 'qr-read' | 'qr-make' | 'watane' | 'excel-compare' | 'api-load';
 
 const GROUPS: { title: string; items: { id: Section; label: string; short: string; icon: ReactNode; title: string; about: string }[] }[] = [
   {
@@ -57,6 +58,19 @@ const GROUPS: { title: string; items: { id: Section; label: string; short: strin
       },
     ],
   },
+  {
+    title: 'API',
+    items: [
+      {
+        id: 'api-load',
+        label: 'Test đồng thời',
+        short: 'Test API',
+        icon: <Zap size={16} />,
+        title: 'Test API gọi đồng thời',
+        about: 'Dán curl, sửa header / body, rồi bắn nhiều request cùng lúc để xem API xử lý trùng lặp, race condition và thời gian phản hồi ra sao.',
+      },
+    ],
+  },
 ];
 const ITEMS = GROUPS.flatMap((g) => g.items);
 
@@ -67,7 +81,7 @@ function fromHash(): Section {
   return ITEMS.find((i) => i.id === sub)?.id ?? 'qr-read';
 }
 
-/** Small tools grouped by topic: QR codes, Watane codes, Excel. Every one runs in the browser only. */
+/** Small tools grouped by topic: QR codes, Watane codes, Excel, API calls. Every one runs in the browser only. */
 export function UtilsTool({ active, onToast }: { active: boolean; onToast: (m: string) => void }) {
   const [section, setSection] = useState<Section>(fromHash);
   const item = ITEMS.find((i) => i.id === section)!;
@@ -123,6 +137,9 @@ export function UtilsTool({ active, onToast }: { active: boolean; onToast: (m: s
           </div>
           <div className={clsx(section !== 'excel-compare' && 'hidden')}>
             <CompareSection onToast={onToast} />
+          </div>
+          <div className={clsx(section !== 'api-load' && 'hidden')}>
+            <ApiSection onToast={onToast} />
           </div>
         </div>
       </div>

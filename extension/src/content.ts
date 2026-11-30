@@ -1,3 +1,4 @@
+import { relayApi } from './apiRelay';
 import { emptyOtpBox, fillLogin, fillOtp, fillOtpInto, isLoginField } from './fill';
 import type { ContentFill, FrameSignal, OpenAsk, OpenReply, WatchReply } from './messages';
 
@@ -25,7 +26,10 @@ interface Menu {
 }
 
 // the popup injects this file again before filling; set up once
-if (!globalThis.__wptFill) init();
+if (!globalThis.__wptFill) {
+  init();
+  relayApi();
+}
 
 /** the element an event happened on, inside open shadow roots too (web components) */
 const target = (e: Event) => e.composedPath()[0] ?? e.target;

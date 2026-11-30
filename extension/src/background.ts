@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
-import { AUTH_KEY, getInlineMode, SIGN_IN_ERROR, SITES_KEY, SUPABASE_KEY, SUPABASE_URL, vaultStore, type SitesCache } from './config';
+import { appOrigin, sendRequest, type ApiResponse, type ApiSendAsk } from '../../src/lib/apiBridge';
+import { AUTH_KEY, getInlineMode, IS_DEMO, SIGN_IN_ERROR, SITES_KEY, SUPABASE_KEY, SUPABASE_URL, vaultStore, type SitesCache } from './config';
 import type { ContentFill, FillAsk, FillReply, ForgetOtp, InfoAsk, InfoReply, OpenAsk, OpenReply, PendingOtp, RememberOtp, StatusAsk, WatchReply } from './messages';
 import { hostOf } from './site';
 
@@ -9,13 +10,22 @@ chrome.runtime.onInstalled.addListener(() => chrome.storage.local.remove(['wpt-u
 type Msg = { type?: string };
 
 chrome.runtime.onMessage.addListener((msg: Msg, sender, reply) => {
-  const handle = { 'sign-in': onSignIn, 'inline-open': onOpen, 'inline-info': onInfo, 'inline-fill': onFill, 'otp-remember': onRemember, 'otp-watch': onWatch, 'otp-status': onStatus, 'otp-forget': onForget }[msg?.type ?? ''] as
+  const handle = { 'sign-in': onSignIn, 'inline-open': onOpen, 'inline-info': onInfo, 'inline-fill': onFill, 'otp-remember': onRemember, 'otp-watch': onWatch, 'otp-status': onStatus, 'otp-forget': onForget, 'api-send': onApiSend }[msg?.type ?? ''] as
     | ((m: Msg, s: chrome.runtime.MessageSender) => Promise<unknown>)
     | undefined;
   if (!handle) return;
   handle(msg, sender).then(reply, (e: Error) => reply({ error: e.message }));
   return true;
 });
+
+// API tester: only the app's own page may send through here (its content script asks); timed here, not in the page
+async function onApiSend(m: Msg, s: chrome.runtime.MessageSender): Promise<ApiResponse | { error: string }> {
+  const from = s.origin ?? (s.url ? new URL(s.url).origin : '');
+  if (s.tab?.id == null || s.frameId !== 0 || !appOrigin(from, IS_DEMO)) return { error: 'trang này không được gửi request qua extension' };
+  const { req, bodyLimit } = m as ApiSendAsk;
+  // the browser's own cookies for that site go along, like the curl copied from its DevTools
+  return sendRequest(req, Math.min(bodyLimit, 1_000_000), 'include');
+}
 
 // Google sign-in runs here, not in the popup: the popup closes as soon as the sign-in window takes focus.
 async function onSignIn() {
