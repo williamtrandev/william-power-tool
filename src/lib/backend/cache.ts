@@ -10,7 +10,7 @@ export interface CacheStore {
 }
 
 // the reads kept for when the server cannot be reached — never passwords or OTP codes
-const READS = ['me', 'members', 'list', 'history', 'acctList', 'acctMembers', 'acctActivity', 'directory', 'otPeople', 'otList', 'otHistory'] as const;
+const READS = ['me', 'members', 'list', 'history', 'acctList', 'acctMembers', 'acctActivity', 'directory', 'otPeople', 'otList', 'otHistory', 'builds', 'okrTemplates'] as const;
 type Read = (typeof READS)[number];
 /** every key written, so signing out can remove them all */
 const INDEX = 'wpt-cache-keys';

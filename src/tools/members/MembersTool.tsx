@@ -1,8 +1,9 @@
 import clsx from 'clsx';
 import { Ban, Check, Clock, Loader2, RefreshCw, Search, ShieldCheck, ShieldOff, UserCheck, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Avatar, Button, Segmented } from '../../components/ui';
+import { Avatar, Button, Dropdown, Segmented } from '../../components/ui';
 import type { Backend, Member, MemberRole, MemberStatus } from '../../lib/backend';
+import { TEAM_ROLES, type TeamRole } from '../../lib/builds';
 import { relTime } from '../../lib/format';
 
 interface Props {
@@ -13,6 +14,9 @@ interface Props {
   /** pending requests, for the badge on the tab */
   onPending: (n: number) => void;
 }
+
+type RolePick = TeamRole | 'none';
+const ROLE_OPTIONS: { id: RolePick; label: string; hint?: string }[] = [{ id: 'none', label: 'Chưa có vai trò', hint: 'Không tính vào OKR' }, ...TEAM_ROLES];
 
 const EMPTY: Record<MemberStatus, string> = {
   pending: 'Không có ai đang chờ duyệt.',
@@ -70,6 +74,23 @@ export function MembersTool({ active, backend, me, onToast, onPending }: Props) 
     }
   };
 
+  const setRole = async (m: Member, pick: RolePick) => {
+    setBusy(m.user_id);
+    try {
+      await backend.setTeamRole(m.user_id, pick === 'none' ? null : pick);
+      onToast(`${m.full_name || m.email}: ${ROLE_OPTIONS.find((o) => o.id === pick)!.label}`);
+      await load();
+    } catch (e) {
+      onToast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  // dev / QC, for the OKR of the Build tab — admins set it for themselves too
+  const roleField = (m: Member) => (
+    <Dropdown<RolePick> label={`Vai trò của ${m.full_name || m.email}`} value={m.team_role ?? 'none'} onChange={(v) => setRole(m, v)} options={ROLE_OPTIONS} />
+  );
+
   // you are shown on your own card, never in the lists you manage
   const self = rows?.find((m) => m.user_id === me.user_id) ?? me;
   const others = useMemo(() => (rows ?? []).filter((m) => m.user_id !== me.user_id), [rows, me.user_id]);
@@ -86,7 +107,7 @@ export function MembersTool({ active, backend, me, onToast, onPending }: Props) 
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1 basis-[280px]">
             <h1 className="text-lg font-semibold tracking-tight">Thành viên</h1>
-            <p className="mt-0.5 text-[12.5px] text-muted">Duyệt người mới đăng ký, khoá tài khoản, cấp quyền admin.</p>
+            <p className="mt-0.5 text-[12.5px] text-muted">Duyệt người mới đăng ký, khoá tài khoản, cấp quyền admin, đặt vai trò Dev / QC cho OKR.</p>
           </div>
           <Button variant="ghost" size="icon" aria-label="Tải lại" title="Tải lại" onClick={load} disabled={loading}>
             <RefreshCw size={16} className={clsx(loading && 'animate-spin')} />
@@ -107,6 +128,7 @@ export function MembersTool({ active, backend, me, onToast, onPending }: Props) 
               {self.full_name ? `${self.email} · ` : ''}Tài khoản của bạn — không tự đổi quyền được
             </p>
           </div>
+          {roleField(self)}
           <div className="flex gap-5 text-center max-sm:w-full max-sm:justify-around max-sm:border-t max-sm:border-accent/15 max-sm:pt-2.5">
             {(
               [
@@ -192,6 +214,7 @@ export function MembersTool({ active, backend, me, onToast, onPending }: Props) 
                   </div>
                   <div className="flex items-center gap-1.5">
                     {b && <Loader2 size={15} className="animate-spin text-muted" />}
+                    {m.status === 'approved' && roleField(m)}
                     {m.status === 'pending' && (
                       <>
                         <Button variant="primary" size="sm" disabled={b} onClick={() => set(m, 'approved', 'member', `Đã duyệt ${m.email}`)}>

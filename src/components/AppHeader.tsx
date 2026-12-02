@@ -1,9 +1,9 @@
 import clsx from 'clsx';
-import { CircleHelp, Clock, KeySquare, LogOut, Moon, ScrollText, ShieldCheck, SquareTerminal, Sun, Users, Wrench } from 'lucide-react';
+import { CircleHelp, Clock, KeySquare, LogOut, Moon, Package, ScrollText, ShieldCheck, SquareTerminal, Sun, Users, Wrench } from 'lucide-react';
 import type { User } from '../lib/backend';
 import { Avatar, Button } from './ui';
 
-export type ToolId = 'log' | 'utils' | 'commands' | 'accounts' | 'ot' | 'members';
+export type ToolId = 'log' | 'utils' | 'commands' | 'accounts' | 'ot' | 'builds' | 'members';
 
 /** short: the label under the icon in the phone tab bar */
 export const TOOLS: { id: ToolId; label: string; short: string; icon: typeof ScrollText; adminOnly?: boolean }[] = [
@@ -12,6 +12,7 @@ export const TOOLS: { id: ToolId; label: string; short: string; icon: typeof Scr
   { id: 'commands', label: 'Kho lệnh', short: 'Lệnh', icon: SquareTerminal },
   { id: 'accounts', label: 'Tài khoản', short: 'Tài khoản', icon: KeySquare },
   { id: 'ot', label: 'Giờ OT', short: 'OT', icon: Clock },
+  { id: 'builds', label: 'Build & OKR', short: 'Build', icon: Package },
   { id: 'members', label: 'Thành viên', short: 'Thành viên', icon: Users, adminOnly: true },
 ];
 

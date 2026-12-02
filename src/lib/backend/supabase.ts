@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type SupportedStorage } from '@supabase/supabase-js';
+import type { Build } from '../builds';
 import type { Command, HistoryRow } from '../commands';
 import type { OtChange, OtEntry, OtPerson } from '../ot';
 import type { AccountActivity, AccountCode, AheadCodes, OtpAlgorithm, OtpCode, TeamAccount } from '../otp';
@@ -80,6 +81,10 @@ export function supabaseBackend(url: string, anonKey: string, storage?: Supporte
     },
     async setMember(userId, status, role) {
       const { error } = await sb.rpc('set_member', { target: userId, new_status: status, new_role: role });
+      if (error) throw friendly(error);
+    },
+    async setTeamRole(userId, role) {
+      const { error } = await sb.rpc('set_team_role', { target: userId, new_role: role });
       if (error) throw friendly(error);
     },
     async list() {
@@ -238,6 +243,35 @@ export function supabaseBackend(url: string, anonKey: string, storage?: Supporte
       const { data, error } = await sb.from('ot_entries').delete().eq('id', id).select('id');
       if (error) throw friendly(error);
       if (!data?.length) throw new Error('Không xoá được giờ OT — tải lại trang rồi thử lại');
+    },
+    async builds(from, to) {
+      const { data, error } = await sb.from('builds').select('*').gte('build_date', from).lte('build_date', to).order('build_date', { ascending: false });
+      if (error) throw friendly(error);
+      return (data ?? []) as Build[];
+    },
+    async buildSave(id, input) {
+      const q = id ? sb.from('builds').update(input).eq('id', id) : sb.from('builds').insert(input);
+      const { data, error } = await q.select().maybeSingle();
+      if (error) throw friendly(error);
+      if (!data) throw new Error('Không lưu được build — tải lại trang rồi thử lại');
+      return data as Build;
+    },
+    async buildDelete(id) {
+      const { data, error } = await sb.from('builds').delete().eq('id', id).select('id');
+      if (error) throw friendly(error);
+      if (!data?.length) throw new Error('Chỉ admin xoá được build');
+    },
+    async okrTemplates() {
+      const { data, error } = await sb.from('okr_templates').select('role, body');
+      if (error) throw friendly(error);
+      const out = { dev: '', qc: '' };
+      for (const r of (data ?? []) as { role: keyof typeof out; body: string }[]) if (r.role in out) out[r.role] = r.body;
+      return out;
+    },
+    async okrTemplateSave(role, body) {
+      const { data, error } = await sb.from('okr_templates').upsert({ role, body }).select('role');
+      if (error) throw friendly(error);
+      if (!data?.length) throw new Error('Chỉ admin sửa được mẫu báo cáo');
     },
     async otHistory(from, to) {
       // a row moved between days belongs to both the old and the new day

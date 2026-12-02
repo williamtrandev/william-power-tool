@@ -1,15 +1,14 @@
 import clsx from 'clsx';
-import { CalendarDays, CopyPlus, ChevronLeft, ChevronRight, FileSpreadsheet, History, ListChecks, Loader2, Plus, RefreshCw, Table2, Users } from 'lucide-react';
+import { CopyPlus, FileSpreadsheet, History, ListChecks, Loader2, Plus, RefreshCw, Table2, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { MonthPicker } from '../../components/MonthPicker';
 import { Avatar, Button, Segmented, Switch } from '../../components/ui';
 import type { Backend, DirectoryEntry, Member } from '../../lib/backend';
 import {
   fmtHours,
   fullName,
-  monthLabel,
   monthOf,
   monthRange,
-  shiftMonth,
   today,
   type OtChange,
   type OtEntry,
@@ -155,24 +154,7 @@ export function OtTool({ active, backend, me, onToast }: Props) {
 
         {/* month + view */}
         <div className="flex flex-wrap items-center gap-2">
-          <div data-tour="ot-month" className="inline-flex items-center rounded-lg border border-line bg-surface p-0.5">
-            <Button variant="ghost" size="icon-sm" aria-label="Tháng trước" onClick={() => setMonth((m) => shiftMonth(m, -1))}>
-              <ChevronLeft size={16} />
-            </Button>
-            <label className="relative flex h-7 min-w-[130px] cursor-pointer items-center justify-center gap-1.5 px-2 text-[13px] font-semibold tabular-nums">
-              <CalendarDays size={14} className="text-muted" />
-              {monthLabel(month)}
-              <input type="month" aria-label="Chọn tháng" className="absolute inset-0 cursor-pointer opacity-0" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-            </label>
-            <Button variant="ghost" size="icon-sm" aria-label="Tháng sau" onClick={() => setMonth((m) => shiftMonth(m, 1))}>
-              <ChevronRight size={16} />
-            </Button>
-          </div>
-          {month !== monthOf(today()) && (
-            <Button size="sm" variant="ghost" onClick={() => setMonth(monthOf(today()))}>
-              Về tháng này
-            </Button>
-          )}
+          <MonthPicker month={month} onChange={setMonth} tour="ot-month" />
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {view === 'table' && <Switch checked={onlyOt} onChange={setOnlyOt} label="Chỉ ngày có OT" />}
             <Segmented

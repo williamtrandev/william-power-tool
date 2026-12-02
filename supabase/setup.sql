@@ -28,6 +28,10 @@ create table if not exists public.app_members (
 -- name / photo from the Google profile, shown on the members page
 alter table public.app_members add column if not exists full_name text;
 alter table public.app_members add column if not exists avatar_url text;
+-- dev / QC, for the monthly OKR of the Build tab (see "builds" at the end); set by admins
+alter table public.app_members add column if not exists team_role text;
+alter table public.app_members drop constraint if exists app_members_team_role_check;
+alter table public.app_members add constraint app_members_team_role_check check (team_role is null or team_role in ('dev', 'qc'));
 
 create or replace function public.current_email() returns text
   language sql stable
@@ -366,12 +370,14 @@ create or replace function public.account_name(a public.team_accounts) returns t
   language sql immutable
   as $$ select concat_ws(' · ', nullif(a.system, ''), nullif(a.env, ''), a.username) $$;
 
--- approved members, so anyone sharing an account can pick who gets it
+-- approved members, so anyone sharing an account can pick who gets it, and dev / QC for a build
+-- (dropped first: it once returned fewer columns, and a function cannot change its columns in place)
+drop function if exists public.member_directory();
 create or replace function public.member_directory()
-  returns table (user_id uuid, email text, full_name text, avatar_url text)
+  returns table (user_id uuid, email text, full_name text, avatar_url text, team_role text)
   language sql stable security definer set search_path = public
   as $$
-    select m.user_id, m.email, m.full_name, m.avatar_url from public.app_members m
+    select m.user_id, m.email, m.full_name, m.avatar_url, m.team_role from public.app_members m
      where public.is_member() and m.status = 'approved'
      order by lower(coalesce(m.full_name, m.email))
   $$;
@@ -796,3 +802,76 @@ end $$;
 
 revoke execute on function public.acct_otp(uuid) from anon, public;
 grant execute on function public.acct_otp(uuid) to authenticated;
+
+-- ── builds: monthly OKR ──────────────────────────────────────────────────────
+-- Access model
+--   * Every member has a team role (app_members.team_role, dev or QC), set by an admin in the "Thành viên" tab —
+--     admins set their own too. member_directory() returns it so anyone can pick people for a build.
+--   * A build is a version shipped on a day, with the QC who tested it and its features, each with the devs who
+--     built it. At the end of the month devs report their features and QC their builds.
+--   * Shared by the team like OT: every approved member reads, adds and edits builds; only admins delete them.
+
+create or replace function public.set_team_role(target uuid, new_role text) returns void
+  language plpgsql security definer set search_path = public
+  as $$
+begin
+  if not public.is_app_admin() then raise exception 'not allowed' using errcode = '42501'; end if;
+  update public.app_members set team_role = new_role where user_id = target;
+end $$;
+
+create table if not exists public.builds (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null check (char_length(btrim(name)) between 1 and 120),
+  build_date date not null,
+  note       text not null default '' check (char_length(note) <= 2000),
+  -- user ids of the QC who tested it
+  qc         uuid[] not null default '{}',
+  -- [{"title": "Đăng nhập OTP", "devs": ["<user id>"]}]
+  features   jsonb not null default '[]' check (jsonb_typeof(features) = 'array'),
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
+create index if not exists builds_date_idx on public.builds (build_date);
+
+drop trigger if exists builds_touch on public.builds;
+create trigger builds_touch before insert or update on public.builds for each row execute function public.ot_touch();
+
+alter table public.builds enable row level security;
+drop policy if exists builds_read on public.builds;
+drop policy if exists builds_insert on public.builds;
+drop policy if exists builds_update on public.builds;
+drop policy if exists builds_delete on public.builds;
+create policy builds_read   on public.builds for select to authenticated using (public.is_member());
+create policy builds_insert on public.builds for insert to authenticated with check (public.is_member());
+create policy builds_update on public.builds for update to authenticated using (public.is_member()) with check (public.is_member());
+create policy builds_delete on public.builds for delete to authenticated using (public.is_app_admin());
+
+revoke all on public.builds from anon;
+grant select, insert, update, delete on public.builds to authenticated;
+revoke execute on function public.set_team_role(uuid, text) from anon, public;
+grant execute on function public.set_team_role(uuid, text) to authenticated;
+
+-- ── builds: systems and report patterns ──────────────────────────────────────
+--   * A build names its system ("SBB"), so the OKR groups features by system. Builds from before it have ''
+--     and are grouped by their name without the version.
+--   * okr_templates holds the report pattern of each role (dev / QC), shared by the team: every member reads it,
+--     only admins change it. An empty pattern means the app's default.
+alter table public.builds add column if not exists system text not null default '' check (char_length(system) <= 60);
+
+create table if not exists public.okr_templates (
+  role       text primary key check (role in ('dev', 'qc')),
+  body       text not null default '' check (char_length(body) <= 4000),
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
+drop trigger if exists okr_templates_touch on public.okr_templates;
+create trigger okr_templates_touch before insert or update on public.okr_templates for each row execute function public.ot_touch();
+
+alter table public.okr_templates enable row level security;
+drop policy if exists okr_templates_read on public.okr_templates;
+drop policy if exists okr_templates_write on public.okr_templates;
+create policy okr_templates_read  on public.okr_templates for select to authenticated using (public.is_member());
+create policy okr_templates_write on public.okr_templates for all to authenticated using (public.is_app_admin()) with check (public.is_app_admin());
+
+revoke all on public.okr_templates from anon;
+grant select, insert, update, delete on public.okr_templates to authenticated;

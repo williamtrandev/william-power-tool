@@ -1,3 +1,4 @@
+import type { Build, BuildInput, OkrTemplates, TeamRole } from '../builds';
 import type { Command, CommandInput, HistoryRow } from '../commands';
 import type { OtChange, OtEntry, OtInput, OtMonth, OtPerson, OtPersonInput } from '../ot';
 import type { AccountActivity, AccountCode, AccountInput, AheadCodes, OtpCode, OtpDraft, TeamAccount } from '../otp';
@@ -16,10 +17,12 @@ export interface Member {
   decided_at: string | null;
   full_name?: string | null;
   avatar_url?: string | null;
+  /** dev / QC, for the monthly OKR of the Build tab; null until an admin sets it */
+  team_role?: TeamRole | null;
 }
 
-/** an approved member, as anyone may see them (to share an account with) */
-export type DirectoryEntry = Pick<Member, 'user_id' | 'email' | 'full_name' | 'avatar_url'>;
+/** an approved member, as anyone may see them (to share an account with, to pick for a build) */
+export type DirectoryEntry = Pick<Member, 'user_id' | 'email' | 'full_name' | 'avatar_url' | 'team_role'>;
 
 export interface User {
   id: string;
@@ -58,6 +61,8 @@ export interface Backend {
   // admin
   members(): Promise<Member[]>;
   setMember(userId: string, status: MemberStatus, role: MemberRole): Promise<void>;
+  /** dev / QC — admins set it for anyone, themselves included */
+  setTeamRole(userId: string, role: TeamRole | null): Promise<void>;
   // commands
   list(): Promise<Command[]>;
   create(input: CommandInput): Promise<Command>;
@@ -99,4 +104,14 @@ export interface Backend {
   otDelete(id: string): Promise<void>;
   /** changes to OT rows of days in [from, to], newest first — written by the database, readable by all */
   otHistory(from: string, to: string): Promise<OtChange[]>;
+  // builds — shared by the team like OT: any member adds and edits; only admins delete
+  /** builds dated in [from, to] */
+  builds(from: string, to: string): Promise<Build[]>;
+  /** id null adds one */
+  buildSave(id: string | null, input: BuildInput): Promise<Build>;
+  buildDelete(id: string): Promise<void>;
+  /** the report pattern of each role; '' where none was saved (the app's default applies) */
+  okrTemplates(): Promise<OkrTemplates>;
+  /** admin */
+  okrTemplateSave(role: TeamRole, body: string): Promise<void>;
 }

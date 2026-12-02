@@ -1,3 +1,4 @@
+import type { Build, OkrTemplates } from '../builds';
 import { SAMPLE_COMMANDS, type Command, type HistoryRow } from '../commands';
 import type { OtChange, OtEntry, OtPerson } from '../ot';
 import { cleanSecret, secondsLeft, totp, type AccountActivity, type AccountCode, type AccountInput, type AheadCodes, type TeamAccount } from '../otp';
@@ -9,7 +10,7 @@ export function demoBackend(): Backend {
   const KEY = 'wpt-demo-db';
   const SESSION = 'wpt-demo-session';
   type DemoAccount = Omit<TeamAccount, 'has_password' | 'has_otp' | 'can_manage'> & { password: string | null; otp_secret: string | null; otp_algorithm: AccountInput['otp_algorithm']; members: string[] };
-  type Store = { members: Member[]; commands: Command[]; history: HistoryRow[]; accounts?: DemoAccount[]; accountLog?: AccountActivity[]; ot?: OtEntry[]; otDays?: { work_date: string; label: string }[]; otPeople?: OtPerson[]; otLog?: OtChange[] };
+  type Store = { members: Member[]; commands: Command[]; history: HistoryRow[]; accounts?: DemoAccount[]; accountLog?: AccountActivity[]; ot?: OtEntry[]; otDays?: { work_date: string; label: string }[]; otPeople?: OtPerson[]; otLog?: OtChange[]; builds?: Build[]; okrTemplates?: Partial<OkrTemplates> };
   const now = () => new Date().toISOString();
   const id = () => crypto.randomUUID();
   const read = (): Store => {
@@ -128,6 +129,7 @@ export function demoBackend(): Backend {
     },
     async members() {
       const s = read();
+      seedBuilds(s);
       return admin(s) ? [...s.members].sort((a, b) => b.requested_at.localeCompare(a.requested_at)) : s.members.filter((m) => m.user_id === sessionEmail());
     },
     async setMember(userId, status, role) {
@@ -136,6 +138,13 @@ export function demoBackend(): Backend {
       if (userId === sessionEmail()) throw new Error('Không thể tự đổi quyền của chính mình');
       const m = s.members.find((x) => x.user_id === userId);
       if (m) Object.assign(m, { status, role, decided_by: sessionEmail(), decided_at: now() });
+      write(s);
+    },
+    async setTeamRole(userId, role) {
+      const s = read();
+      if (!admin(s)) throw deny();
+      const m = s.members.find((x) => x.user_id === userId);
+      if (m) m.team_role = role;
       write(s);
     },
     async list() {
@@ -283,6 +292,7 @@ export function demoBackend(): Backend {
     },
     async directory() {
       const s = read();
+      seedBuilds(s);
       return member(s) ? s.members.filter((m) => m.status === 'approved') : [];
     },
     async otPeople() {
@@ -361,6 +371,43 @@ export function demoBackend(): Backend {
       logOt(s, e, undefined);
       write(s);
     },
+    async builds(from, to) {
+      const s = read();
+      if (!member(s)) throw deny();
+      seedBuilds(s);
+      // builds saved before systems existed have none
+      return s.builds!.map((b) => ({ ...b, system: b.system ?? '' })).filter((b) => b.build_date >= from && b.build_date <= to).sort((a, b) => b.build_date.localeCompare(a.build_date));
+    },
+    async buildSave(bid, input) {
+      const s = read();
+      if (!member(s)) throw deny();
+      seedBuilds(s);
+      const b = bid ? s.builds!.find((x) => x.id === bid) : undefined;
+      if (bid && !b) throw new Error('Không tìm thấy build này — tải lại trang');
+      const stamp = { updated_by: sessionEmail(), updated_at: now() };
+      const out = b ? Object.assign(b, input, stamp) : { ...input, ...stamp, id: id() };
+      if (!b) s.builds!.push(out);
+      write(s);
+      return out;
+    },
+    async buildDelete(bid) {
+      const s = read();
+      if (!admin(s)) throw new Error('Chỉ admin xoá được build');
+      seedBuilds(s);
+      s.builds = s.builds!.filter((x) => x.id !== bid);
+      write(s);
+    },
+    async okrTemplates() {
+      const s = read();
+      if (!member(s)) throw deny();
+      return { dev: s.okrTemplates?.dev ?? '', qc: s.okrTemplates?.qc ?? '' };
+    },
+    async okrTemplateSave(role, body) {
+      const s = read();
+      if (!admin(s)) throw new Error('Chỉ admin sửa được mẫu báo cáo');
+      (s.okrTemplates ??= {})[role] = body;
+      write(s);
+    },
     async otHistory(from, to) {
       const s = read();
       if (!member(s)) throw deny();
@@ -376,6 +423,35 @@ export function demoBackend(): Backend {
         [k]: (...a: unknown[]) => (localStorage.getItem('wpt-demo-offline') ? Promise.reject(new OfflineError()) : (fn as (...x: unknown[]) => unknown)(...a)),
       });
   return api;
+}
+
+/** team roles and a few builds this month, so the Build tab is not empty */
+function seedBuilds(s: { members: Member[]; builds?: Build[] }) {
+  if (s.builds) return;
+  // a dev to pick next to the seeded admin (dev) and QC
+  if (!s.members.some((m) => m.email === 'dev@demo'))
+    s.members.push({ user_id: 'dev@demo', email: 'dev@demo', full_name: 'Huy Dev', status: 'approved', role: 'member', requested_at: new Date().toISOString(), decided_by: null, decided_at: null });
+  const role = { 'admin@demo': 'dev', 'dev@demo': 'dev', 'qc@demo': 'qc' } as const;
+  for (const m of s.members) if (m.email in role && m.team_role === undefined) m.team_role = role[m.email as keyof typeof role];
+  const d = new Date();
+  const day = (n: number) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(n).padStart(2, '0')}`;
+  const b = (n: number, name: string, features: [string, string[]][], note = ''): Build => ({
+    id: crypto.randomUUID(),
+    name,
+    system: name.split(' ')[0],
+    build_date: day(n),
+    note,
+    qc: ['qc@demo'],
+    features: features.map(([title, devs]) => ({ title, devs })),
+    updated_by: 'qc@demo',
+    updated_at: new Date().toISOString(),
+  });
+  s.builds = [
+    b(2, 'SBB 1.4.0', [['Đăng nhập bằng OTP', ['admin@demo']], ['Xuất sao kê PDF', ['dev@demo']]]),
+    b(6, 'SBB 1.4.1', [['Sửa lỗi đối soát cuối ngày', ['dev@demo']]], 'Hotfix'),
+    b(9, 'Evoucher 2.3.0', [['Đổi voucher hàng loạt', ['admin@demo', 'dev@demo']], ['Giới hạn lượt đổi theo ngày', ['admin@demo']], ['Báo cáo voucher hết hạn', ['dev@demo']]]),
+  ];
+  localStorage.setItem('wpt-demo-db', JSON.stringify(s));
 }
 
 /** a roster (one person without an account) and a few OT days this month, so the demo table is not empty */
