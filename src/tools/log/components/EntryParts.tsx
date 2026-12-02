@@ -5,6 +5,7 @@ import { fieldSm } from '../../../components/form';
 import { nf } from '../../../lib/format';
 import { fieldTerm, type Anatomy, type Field } from '../lib/anatomy';
 import type { Level } from '../lib/types';
+import { hasHit } from '../lib/search';
 import { Highlight, LEVEL_META } from './logUi';
 
 /** The pieces of the detail view: a titled section that folds, the message headline, and the field table. */
@@ -42,14 +43,16 @@ export function Section({
   );
 }
 
-const MSG_MAX = 4000;
+// shown in full like Graylog; past this the rest is one click away so a huge line doesn't stall the panel
+const MSG_MAX = 20_000;
 
 /** What happened, in words — the first thing to read, like the title of a Sentry issue or a Datadog log. */
 export function MessageCard({ a, level, hl, onId }: { a: Anatomy; level: Level; hl: RegExp | null; onId: (id: string) => void }) {
   const [all, setAll] = useState(false);
   const exc = a.exception;
-  // Laravel repeats the exception message as the log message
-  const msg = exc && a.message.trim() === exc.message.trim() ? '' : a.message;
+  // Laravel repeats the exception message (often cut short) as the log message
+  const m = a.message.trim();
+  const msg = exc && m && exc.message.trim().startsWith(m) ? '' : a.message;
   if (!msg && !exc) return null;
   const long = msg.length > MSG_MAX && !all;
   return (
@@ -90,7 +93,8 @@ function Value({ v, hl, onId }: { v: unknown; hl: RegExp | null; onId: (id: stri
   const s = String(v);
   if (s === '') return <span className="text-faint italic">rỗng</span>;
   if (s === '{}' || s === '[]') return <span className="text-faint">{s}</span>;
-  const long = s.length > VAL_MAX;
+  // a match past the cut shows the whole value, so finding in the entry never misses it
+  const long = s.length > VAL_MAX && !hasHit(hl, s.slice(VAL_MAX - 50));
   return (
     <span className="break-words whitespace-pre-wrap text-fg">
       <Highlight text={long && !open ? s.slice(0, VAL_MAX) : s} hl={hl} onId={onId} />

@@ -1,15 +1,17 @@
 import clsx from 'clsx';
 import { Braces, Check, ChevronsDownUp, ChevronsUpDown, Copy, Filter, FoldVertical, GitBranch, Layers, ListTree, Loader2, WrapText } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../../components/ui';
 import { fmtFull, nf } from '../../../lib/format';
 import { anatomy, headline } from '../lib/anatomy';
 import { decode, embeddedJson, scoreOf, type Reason } from '../lib/parser';
+import { esc, hasHit } from '../lib/search';
 import { decodedText, useRaw } from '../lib/rawCache';
 import { SUS_MIN, type LogEntry, type LogFile } from '../lib/types';
 import { setViewPrefs, useViewPrefs, type ViewPrefs } from '../lib/useViewPrefs';
 import { ContentViewer } from './ContentViewer';
 import { FieldTable, MessageCard, Section } from './EntryParts';
+import { FindBar } from './FindBar';
 import { JsonTree, type ExpandMode } from './JsonTree';
 import { FileTag, LevelBadge } from './logUi';
 
@@ -30,8 +32,9 @@ interface Props {
 }
 
 /**
- * One entry, laid out like Datadog / Sentry: the message first, then its fields as a table, the stack trace on its own,
- * and the untouched text last for when the split got something wrong.
+ * One entry, laid out like Graylog / Datadog: where it came from and what to do with it on top, so they stay in view
+ * however long the entry is; then the whole message, its fields as a table, the stack trace on its own, and the
+ * untouched text last for when the split got something wrong.
  */
 export function DetailView(p: Props) {
   const { entry: e, file } = p;
@@ -63,6 +66,58 @@ export function DetailView(p: Props) {
   const truncated = (v === 'raw' ? raw.length : text.length) >= MAX_RENDER;
   const sus = e.score >= SUS_MIN;
 
+  // find inside this entry: replaces the list query's highlight while set, and stays when moving to another entry
+  const rootRef = useRef<HTMLDivElement>(null);
+  const findRef = useRef<HTMLInputElement>(null);
+  const [find, setFind] = useState('');
+  const [hits, setHits] = useState({ n: 0, i: 0 });
+  const fhl = useMemo(() => (find.trim() ? new RegExp(esc(find.trim()), 'gi') : null), [find]);
+  const hl = fhl ?? p.hl;
+  // sections holding a match open by themselves, and nothing inside them stays folded
+  const attrsOpen = prefs.attrs || (!!a && a.fields.some((f) => hasHit(fhl, f.path) || hasHit(fhl, String(f.value))));
+  const stackOpen = prefs.stack || (!!a?.stack && hasHit(fhl, a.stack.text));
+  const unfold = !fhl;
+
+  const marks = () => [...(rootRef.current?.querySelectorAll<HTMLElement>('mark.hl') ?? [])];
+  const focusHit = (ms: HTMLElement[], i: number) => {
+    rootRef.current?.querySelectorAll('mark.hl-on').forEach((m) => m.classList.remove('hl-on'));
+    const m = ms[i];
+    // scroll only the panel: scrollIntoView would also move the page under it
+    const box = rootRef.current?.parentElement;
+    if (!m || !box) return;
+    m.classList.add('hl-on');
+    const top = box.scrollTop + m.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    box.scrollTo({ top: top - box.clientHeight / 2 });
+  };
+  const step = (d: 1 | -1) => {
+    const ms = marks();
+    if (!ms.length) return;
+    const i = (hits.i + d + ms.length) % ms.length;
+    focusHit(ms, i);
+    setHits({ n: ms.length, i });
+  };
+  // recount once the highlights are on screen; jump to the first one
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const ms = fhl ? marks() : [];
+      setHits({ n: ms.length, i: 0 });
+      if (ms.length) focusHit(ms, 0);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [fhl, e, raw, v, attrsOpen, stackOpen, prefs.raw]);
+  // Ctrl/Cmd+F finds in the entry while it is on screen: the list is virtualised, so the browser's own find misses most of it
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'f' && rootRef.current?.offsetParent) {
+        ev.preventDefault();
+        findRef.current?.focus();
+        findRef.current?.select();
+      }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
+
   const copy = async (s: string) => {
     try {
       await navigator.clipboard.writeText(s);
@@ -81,7 +136,9 @@ export function DetailView(p: Props) {
   const views: [View, string][] = [['text', 'Văn bản'], ...(json ? [['json', 'JSON'] as [View, string]] : []), ['raw', 'Raw']];
 
   return (
-    <div className="animate-in space-y-3 p-4" key={`${e.f}:${e.k}`}>
+    <div ref={rootRef} className="space-y-3 p-4">
+      <FindBar ref={findRef} value={find} onChange={setFind} hits={hits} onStep={step} />
+      <div className="animate-in space-y-3" key={`${e.f}:${e.k}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-[13px]">
           <LevelBadge level={e.level} />
@@ -104,14 +161,6 @@ export function DetailView(p: Props) {
             </span>
           ))}
         </div>
-      )}
-
-      {loadingText || !a ? (
-        <div className="flex items-center gap-2 py-3 text-[12.5px] text-muted">
-          <Loader2 size={15} className="animate-spin" /> Đang đọc nội dung từ file…
-        </div>
-      ) : (
-        <MessageCard a={a} level={e.level} hl={p.hl} onId={p.onFilterTrace} />
       )}
 
       <dl className="grid grid-cols-[72px_minmax(0,1fr)] gap-y-1 text-[12.5px]">
@@ -153,10 +202,18 @@ export function DetailView(p: Props) {
         </Button>
       </div>
 
+      {loadingText || !a ? (
+        <div className="flex items-center gap-2 py-3 text-[12.5px] text-muted">
+          <Loader2 size={15} className="animate-spin" /> Đang đọc nội dung từ file…
+        </div>
+      ) : (
+        <MessageCard a={a} level={e.level} hl={hl} onId={p.onFilterTrace} />
+      )}
+
       <div data-tour="view-modes" className="space-y-3">
         {a && a.fields.length > 0 && (
-          <Section title="Thuộc tính" count={a.fields.length + a.more} open={prefs.attrs} onToggle={() => setViewPrefs({ attrs: !prefs.attrs })}>
-            <FieldTable a={a} hl={p.hl} onId={p.onFilterTrace} onAddTerm={p.onAddTerm} onToast={p.onToast} />
+          <Section title="Thuộc tính" count={a.fields.length + a.more} open={attrsOpen} onToggle={() => setViewPrefs({ attrs: !prefs.attrs })}>
+            <FieldTable a={a} hl={hl} onId={p.onFilterTrace} onAddTerm={p.onAddTerm} onToast={p.onToast} />
           </Section>
         )}
 
@@ -165,7 +222,7 @@ export function DetailView(p: Props) {
             title="Stack trace"
             count={a.stack.frames}
             note={a.stack.from ? `trong trường "${a.stack.from}"` : undefined}
-            open={prefs.stack}
+            open={stackOpen}
             onToggle={() => setViewPrefs({ stack: !prefs.stack })}
             extra={
               <>
@@ -177,7 +234,7 @@ export function DetailView(p: Props) {
             }
           >
             <div className="overflow-x-auto px-2 py-2.5">
-              <ContentViewer key={`${e.f}:${e.k}:stack`} text={a.stack.text} hl={p.hl} onId={p.onFilterTrace} wrap={wrap} fold={fold} collapse={collapse} />
+              <ContentViewer key={`${e.f}:${e.k}:stack`} text={a.stack.text} hl={hl} onId={p.onFilterTrace} wrap={wrap} fold={fold && unfold} collapse={collapse && unfold} />
             </div>
           </Section>
         )}
@@ -230,13 +287,14 @@ export function DetailView(p: Props) {
                 <Loader2 size={15} className="animate-spin" /> Đang đọc nội dung từ file…
               </div>
             ) : v === 'json' && json ? (
-              <JsonTree key={`${e.f}:${e.k}:${expand.gen}`} value={json} mode={expand.mode} hl={p.hl} collapse={collapse} />
+              <JsonTree key={`${e.f}:${e.k}:${expand.gen}:${fhl ? 1 : 0}`} value={json} mode={fhl ? 'all' : expand.mode} hl={hl} collapse={collapse && unfold} />
             ) : (
-              <ContentViewer key={`${e.f}:${e.k}:${v}`} text={text} hl={p.hl} onId={p.onFilterTrace} wrap={wrap} fold={fold && v === 'text'} collapse={collapse} />
+              <ContentViewer key={`${e.f}:${e.k}:${v}`} text={text} hl={hl} onId={p.onFilterTrace} wrap={wrap} fold={fold && unfold && v === 'text'} collapse={collapse && unfold} />
             )}
             {truncated && v !== 'json' && <div className="mt-2 px-1 text-[12px] text-faint">… đã cắt bớt vì quá dài, bấm Copy để lấy đầy đủ</div>}
           </div>
         </Section>
+      </div>
       </div>
     </div>
   );

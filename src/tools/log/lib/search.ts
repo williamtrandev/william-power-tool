@@ -15,7 +15,7 @@ export interface Query {
   hl: RegExp | null;
 }
 
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * `"key": value` as written in JSON, whatever the spacing: `"success": true` matches `"success":true` too.
@@ -210,6 +210,15 @@ export function groupSuspicious(rows: LogEntry[], limit = 80): Group[] {
 }
 
 /** Does the one-line summary already show a search hit? (then no snippet is needed) */
+/** whether `hl` matches anywhere in `s` (resets the global regex either way) */
+export function hasHit(hl: RegExp | null, s: string): boolean {
+  if (!hl) return false;
+  hl.lastIndex = 0;
+  const r = hl.test(s);
+  hl.lastIndex = 0;
+  return r;
+}
+
 export function sumHasHit(e: LogEntry, hl: RegExp | null): boolean {
   if (!hl) return true;
   hl.lastIndex = 0;
