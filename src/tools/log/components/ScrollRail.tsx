@@ -70,7 +70,8 @@ export function ScrollRail({ rows, pos, perView, selIdx, onPos }: Props) {
     ctx.globalAlpha = 1;
   }, [rows, n, h]);
 
-  const thumbH = n ? Math.max(MIN_THUMB, (perView / n) * h) : h;
+  // fewer rows than fit on screen: the thumb fills the track instead of running off it (and stretching the page)
+  const thumbH = n ? Math.min(h, Math.max(MIN_THUMB, (perView / n) * h)) : h;
   const maxPos = Math.max(0, n - perView);
   const thumbTop = maxPos ? (pos / maxPos) * (h - thumbH) : 0;
   const yToPos = (y: number, grab: number) => (maxPos * Math.min(Math.max(y - grab, 0), h - thumbH)) / Math.max(1, h - thumbH);
