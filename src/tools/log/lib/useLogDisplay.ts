@@ -9,7 +9,11 @@ export interface LogDisplay {
   fontSize: number;
   /** list order — newest first by default */
   sort: 'asc' | 'desc' | 'score';
+  /** text lines per row in the list: 1 is the compact summary, more shows the message wrapped plus its fields */
+  lines: number;
 }
+
+export const ROW_LINES = [1, 2, 3, 5];
 
 export const FONT_SIZES = [
   { px: 11, label: 'Nhỏ' },
@@ -25,6 +29,7 @@ const DEFAULTS: LogDisplay = {
   histogram: true,
   fontSize: 12,
   sort: 'desc',
+  lines: 2,
 };
 
 let state: LogDisplay = DEFAULTS;

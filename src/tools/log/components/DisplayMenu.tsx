@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { Check, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { FONT_SIZES, resetLogDisplay, setLogDisplay, useLogDisplay, type LogDisplay } from '../lib/useLogDisplay';
+import { FONT_SIZES, ROW_LINES, resetLogDisplay, setLogDisplay, useLogDisplay, type LogDisplay } from '../lib/useLogDisplay';
 import { Button } from '../../../components/ui';
 
 const COLS: { id: keyof LogDisplay['cols']; label: string }[] = [
@@ -99,6 +99,26 @@ export function DisplayMenu() {
                     A
                   </span>
                   <span className="mt-1 text-[10px] text-muted">{f.label}</span>
+                </button>
+              ))}
+            </div>
+          </Section>
+          <Section title="Mỗi log hiện">
+            <div className="grid grid-cols-4 gap-1 px-1 pt-0.5 pb-1">
+              {ROW_LINES.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={d.lines === n}
+                  onClick={() => setLogDisplay({ lines: n })}
+                  title={n === 1 ? 'Gọn: một dòng tóm tắt' : `Thông điệp xuống dòng, kèm các trường key=value (${n} dòng)`}
+                  className={clsx(
+                    'rounded-md border py-1.5 text-[12px] font-medium transition-colors',
+                    d.lines === n ? 'border-accent bg-accent-soft text-accent' : 'border-line text-fg-2 hover:border-line-strong',
+                  )}
+                >
+                  {n} dòng
                 </button>
               ))}
             </div>

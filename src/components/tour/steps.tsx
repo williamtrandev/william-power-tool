@@ -196,12 +196,12 @@ export const LOG_STEPS: TourStep[] = [
   },
   {
     target: 'view-modes',
-    title: 'Cách xem nội dung',
+    title: 'Thuộc tính & stack trace',
     placement: 'left',
     body: (
       <>
-        <b>Văn bản</b> (đã giải mã tiếng Việt), <b>JSON</b> dạng cây, hoặc <b>Raw</b>. <b>Gọn stack</b> ẩn các dòng framework trong stacktrace, <b>Thu gọn</b> rút ngắn chuỗi
-        quá dài.
+        <b>Thuộc tính</b>: mọi trường JSON thành bảng — rê chuột vào một dòng để lọc theo / loại giá trị đó. <b>Stack trace</b> tách riêng, <b>Gọn</b> ẩn frame
+        framework. <b>Nội dung gốc</b>: văn bản đã giải mã, JSON dạng cây hoặc Raw.
       </>
     ),
   },

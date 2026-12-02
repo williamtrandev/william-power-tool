@@ -109,6 +109,12 @@ export function LogTool({ active, onToast: showToast }: Props) {
     setLevels(new Set());
   }, []);
 
+  // a field filter from the detail view joins what is already typed; the `"key": value` syntax needs regex off
+  const addTerm = useCallback((t: string) => {
+    setRegex(false);
+    setQuery((q) => (q.trim() ? q.trim() + ' ' : '') + t);
+  }, []);
+
   const clearAll = useCallback(() => {
     setQuery('');
     setLevels(new Set());
@@ -223,6 +229,7 @@ export function LogTool({ active, onToast: showToast }: Props) {
     onSelect: selectFromDetail,
     onFilterTrace: filterTrace,
     onFilterSig: (e: LogEntry) => setSig(sigOf(e)),
+    onAddTerm: addTerm,
     onToast: showToast,
   };
 

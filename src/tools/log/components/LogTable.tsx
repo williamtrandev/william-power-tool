@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { SearchX } from 'lucide-react';
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { rowAnatomy, type Field } from '../lib/anatomy';
 import { snippetOf, sumHasHit } from '../lib/search';
 import { useRaw } from '../lib/rawCache';
 import { SUS_MIN, type LogEntry, type LogFile } from '../lib/types';
@@ -50,6 +51,64 @@ interface Props {
   scrollKey: string;
 }
 
+/** `key=value` for the row's second line; nested paths keep only the field name when they get long */
+function Token({ f, hl }: { f: Field; hl: RegExp | null }) {
+  const v = f.value;
+  const s = v === null ? 'null' : String(v);
+  return (
+    <span className="mr-2">
+      <span className="text-faint">{f.path.length > 24 ? f.key : f.path}=</span>
+      <span className={typeof v === 'number' ? 'text-sky-700 dark:text-sky-400' : typeof v === 'boolean' ? 'text-violet-600 dark:text-violet-400' : v === null ? 'text-faint' : 'text-fg-2'}>
+        <Highlight text={s.length > 80 ? s.slice(0, 80) + '…' : s} hl={hl} />
+      </span>{' '}
+    </span>
+  );
+}
+
+const clamp = (n: number): React.CSSProperties => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: n, overflow: 'hidden' });
+
+/** Several lines per row, like Datadog / Grafana: the message wrapped, then its fields as `key=value` — readable without opening it. */
+function RichText({ e, hl, lines, snip }: { e: LogEntry; hl: RegExp | null; lines: number; snip: string }) {
+  const raw = useRaw(e);
+  const a = raw == null ? null : rowAnatomy(e, raw);
+  if (!a) return <span style={clamp(lines)} className="break-words whitespace-pre-wrap text-fg">{e.sum.slice(0, 400)}</span>;
+  const exc = a.exception;
+  const msg = (exc && a.message.trim() === exc.message.trim() ? '' : a.message).replace(/\n{2,}/g, '\n').trim();
+  const fields = a.fields.filter((f) => f.path !== a.stack?.from).slice(0, 16);
+  // the exception leads when it is all there is; under a message of its own it opens the second line
+  const excEl = exc && (
+    <span className="mr-3">
+      {exc.type && <span className="font-semibold text-error">{exc.type.split(/[\\.]/).pop()}: </span>}
+      <Highlight text={exc.message.slice(0, 600)} hl={hl} />
+    </span>
+  );
+  const excBelow = !!msg && !!excEl;
+  const tail = fields.length > 0 || !!a.stack || !!snip || excBelow;
+  const tailLines = tail ? (lines >= 5 ? 2 : 1) : 0;
+  return (
+    <span className="min-w-0">
+      <span style={clamp(Math.max(1, lines - tailLines))} className="break-words whitespace-pre-wrap text-fg">
+        {msg ? <Highlight text={msg.slice(0, 2000)} hl={hl} /> : excEl}
+      </span>
+      {tail && lines > 1 && (
+        <span style={clamp(tailLines)} className="text-[0.92em] break-all">
+          {snip && (
+            <span className="mr-3 rounded bg-surface-3/70 px-1 text-fg-2">
+              <Highlight text={snip} hl={hl} />
+            </span>
+          )}
+          {excBelow && excEl}
+          {a.stack && <span className="mr-3 rounded bg-error/10 px-1 text-error">stack {a.stack.frames} frame</span>}
+          {fields.map((f) => (
+            <Token key={f.path} f={f} hl={hl} />
+          ))}
+          {a.fields.length + a.more > fields.length + (a.stack?.from ? 1 : 0) && <span className="text-faint">…</span>}
+        </span>
+      )}
+    </span>
+  );
+}
+
 const Row = memo(function Row({
   e,
   file,
@@ -58,6 +117,7 @@ const Row = memo(function Row({
   onSelect,
   cols,
   grid,
+  lines,
 }: {
   e: LogEntry;
   file: LogFile | undefined;
@@ -66,23 +126,26 @@ const Row = memo(function Row({
   onSelect: (e: LogEntry) => void;
   cols: Cols;
   grid: string;
+  lines: number;
 }) {
   // the summary may not contain the hit — then read the entry text (visible rows only) for an excerpt
   const needsSnip = !sumHasHit(e, hl);
   const raw = useRaw(needsSnip ? e : null);
   const snip = needsSnip ? snippetOf(e, hl, raw) : '';
+  const multi = lines > 1;
   return (
     <div
       role="row"
       aria-selected={sel}
       onClick={() => onSelect(e)}
       className={clsx(
-        'fs-log grid h-full cursor-pointer items-center gap-2.5 border-b border-line pr-3 font-mono',
-        sel ? 'bg-sel' : 'hover:bg-surface-2',
+        'fs-log grid h-full cursor-pointer gap-2.5 overflow-hidden border-b border-line pr-3 font-mono',
+        multi ? 'items-start py-[0.45em] leading-[1.6]' : 'items-center',
+        sel ? 'bg-sel' : clsx('hover:bg-surface-2', (e.level === 'ERROR' || e.level === 'FATAL') && 'bg-error/4', e.level === 'WARN' && 'bg-warn/4'),
       )}
       style={{ gridTemplateColumns: grid }}
     >
-      <span className={clsx('h-full', e.score >= 80 ? 'bg-error' : e.score >= SUS_MIN ? 'bg-warn' : '')} />
+      <span className={clsx('self-stretch', multi && '-my-[0.45em]', e.score >= 80 ? 'bg-error' : e.score >= SUS_MIN ? 'bg-warn' : '')} />
       {cols.time && (
         <span className="whitespace-nowrap text-muted tabular-nums">
           {cols.date && <span className="text-faint">{fmtDate(e.ts)} </span>}
@@ -104,7 +167,9 @@ const Row = memo(function Row({
           {e.trace?.slice(0, 8)}
         </span>
       )}
-      {snip ? (
+      {multi ? (
+        <RichText e={e} hl={hl} lines={lines} snip={snip} />
+      ) : snip ? (
         <span className="flex min-w-0 items-center gap-2">
           <span className="max-w-[40%] shrink-0 truncate text-fg">{e.sum.slice(0, 200)}</span>
           <span className="min-w-0 truncate rounded bg-surface-3/70 px-1.5 py-px text-fg-2">
@@ -134,7 +199,9 @@ export const LogTable = forwardRef<LogTableHandle, Props>(function LogTable({ ro
   const display = useLogDisplay();
   const md = useMedia('(min-width: 768px)');
   const fs = display.fontSize;
-  const rowH = Math.round(fs * 2.5);
+  const lines = display.lines;
+  // one line keeps the old compact height; more lines are 1.6em each plus the row padding
+  const rowH = lines > 1 ? Math.round(fs * (1.6 * lines + 0.9)) : Math.round(fs * 2.5);
   const cols = useMemo<Cols>(
     () => ({
       time: display.cols.time,
@@ -235,7 +302,7 @@ export const LogTable = forwardRef<LogTableHandle, Props>(function LogTable({ ro
     const y = scaled ? view.top + (i - pos) * rowH : i * rowH;
     items.push(
       <div key={i} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: rowH, transform: `translateY(${y}px)` }}>
-        <Row e={e} file={fileById.get(e.f)} sel={e === selected} hl={hl} onSelect={onSelect} cols={cols} grid={grid} />
+        <Row e={e} file={fileById.get(e.f)} sel={e === selected} hl={hl} onSelect={onSelect} cols={cols} grid={grid} lines={lines} />
       </div>,
     );
   }

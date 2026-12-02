@@ -7,10 +7,14 @@ export interface ViewPrefs {
   fold: boolean;
   /** truncate very long strings / lines behind a "…+N ký tự" button */
   collapse: boolean;
+  /** which detail sections are open */
+  attrs: boolean;
+  stack: boolean;
+  raw: boolean;
 }
 
 const KEY = 'loglens-view';
-const DEFAULTS: ViewPrefs = { view: 'text', wrap: true, fold: true, collapse: false };
+const DEFAULTS: ViewPrefs = { view: 'text', wrap: true, fold: true, collapse: false, attrs: true, stack: true, raw: false };
 
 let prefs: ViewPrefs = DEFAULTS;
 try {

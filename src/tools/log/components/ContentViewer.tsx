@@ -8,6 +8,12 @@ const FRAME = /^\s*(?:at\s+\S|#\d+\s)/;
 /** Frames from libraries/framework — usually noise when hunting a bug. */
 const LIB_FRAME =
   /[/\\]vendor[/\\]|\bat (?:System|Microsoft|Npgsql|Newtonsoft|StackExchange|Polly|Serilog)\.|Illuminate\\|Symfony\\|GuzzleHttp\\|Laravel\\|Predis\\|\{main\}|\[internal function\]/;
+/** PHP frame "#4 /var/www/app/X.php(88): Illuminate\…->call()" — whose code it is shows in the path, not the call */
+const PHP_FRAME = /^\s*#\d+\s+([^(\s]+)\(\d+\):/;
+const isLib = (l: string) => {
+  const m = PHP_FRAME.exec(l);
+  return m ? /[/\\]vendor[/\\]/.test(m[1]) : LIB_FRAME.test(l);
+};
 /** Unbroken runs this long (JWT, base64, minified code) get collapsed. */
 const LONG_TOKEN = /\S{140,}/g;
 const MAX_LINES = 4000;
@@ -22,9 +28,9 @@ function toBlocks(text: string, fold: boolean): Block[] {
   const out: Block[] = [];
   let i = 0;
   while (i < lines.length) {
-    if (fold && FRAME.test(lines[i]) && LIB_FRAME.test(lines[i])) {
+    if (fold && FRAME.test(lines[i]) && isLib(lines[i])) {
       let j = i;
-      while (j < lines.length && FRAME.test(lines[j]) && LIB_FRAME.test(lines[j])) j++;
+      while (j < lines.length && FRAME.test(lines[j]) && isLib(lines[j])) j++;
       if (j - i >= 3) {
         out.push({ kind: 'fold', n: i + 1, lines: lines.slice(i, j) });
         i = j;
@@ -192,7 +198,7 @@ export function ContentViewer({ text, hl, onId, wrap, fold, collapse }: Props) {
     <div className={clsx('fs-log font-mono leading-[1.65] text-fg', wrap ? 'whitespace-pre-wrap break-words' : 'w-max min-w-full whitespace-pre')}>
       {shown.map((b) =>
         b.kind === 'line' ? (
-          <div key={b.n} className={clsx('flex', FRAME.test(b.text) && 'text-fg-2')}>
+          <div key={b.n} className={clsx('flex', FRAME.test(b.text) && (isLib(b.text) ? 'text-muted' : 'font-medium text-fg'))}>
             <span className={gutter} style={gutterStyle}>
               {b.n}
             </span>
