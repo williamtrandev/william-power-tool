@@ -147,7 +147,17 @@ export function Dropdown<T extends string>({
   align?: 'left' | 'right';
 }) {
   const [open, setOpen] = useState(false);
+  // the side the menu hangs from: `align`, unless that would run off the screen (a narrow phone row)
+  const [side, setSide] = useState(align);
   const ref = useRef<HTMLDivElement>(null);
+  const toggle = () => {
+    if (!open && ref.current) {
+      const r = ref.current.getBoundingClientRect();
+      const MENU = 240;
+      setSide(align === 'right' ? (r.right - MENU < 8 ? 'left' : 'right') : r.left + MENU > innerWidth - 8 ? 'right' : 'left');
+    }
+    setOpen((o) => !o);
+  };
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => {
@@ -168,7 +178,7 @@ export function Dropdown<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={label}
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
         className={clsx(
           'focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors',
           open ? 'border-line-strong bg-surface-2 text-fg' : 'border-line bg-surface text-fg-2 hover:border-line-strong hover:text-fg',
@@ -184,7 +194,7 @@ export function Dropdown<T extends string>({
           aria-label={label}
           className={clsx(
             'animate-in absolute top-full z-40 mt-1.5 min-w-[200px] rounded-xl border border-line bg-surface p-1 shadow-[0_16px_48px_-12px_rgb(0_0_0/0.35)]',
-            align === 'right' ? 'right-0' : 'left-0',
+            side === 'right' ? 'right-0' : 'left-0',
           )}
         >
           {options.map((o) => (

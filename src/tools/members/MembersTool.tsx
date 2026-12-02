@@ -189,11 +189,12 @@ export function MembersTool({ active, backend, me, onToast, onPending }: Props) 
         )}
 
         {!!shown.length && (
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+          <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+            {/* no overflow-hidden: it would clip the role menu; the first / last rows round their own hover instead */}
             {shown.map((m) => {
               const b = busy === m.user_id;
               return (
-                <li key={m.user_id} className="animate-in flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-surface-2/50">
+                <li key={m.user_id} className="animate-in flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-surface-2/50">
                   <Avatar src={m.avatar_url} name={m.full_name} email={m.email} size={36} />
                   <div className="min-w-0 flex-1 basis-[200px]">
                     <div className="flex items-center gap-2">
