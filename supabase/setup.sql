@@ -271,7 +271,7 @@ create table if not exists public.team_account_log (
   id         bigserial primary key,
   account_id uuid,
   account    text not null,
-  action     text not null check (action in ('code', 'copy', 'password', 'create', 'update', 'delete', 'offline')),
+  action     text not null check (action in ('code', 'copy', 'password', 'create', 'update', 'delete', 'offline', 'qr')),
   user_email text,
   at         timestamptz not null default now()
 );
@@ -284,9 +284,11 @@ update public.team_accounts a set owner_id = m.user_id
   from public.app_members m where a.owner_id is null and m.email = a.created_by;
 -- added later: environment within a system (Dev, UAT, Prod…), and logging copied OTP codes
 alter table public.team_accounts add column if not exists env text not null default '' check (char_length(env) <= 40);
+-- every action the log takes, in one place: 'qr' (showing the OTP QR again) is used further down. Re-adding a
+-- shorter list here would fail on a re-run once such rows exist
 alter table public.team_account_log drop constraint if exists team_account_log_action_check;
 alter table public.team_account_log add constraint team_account_log_action_check
-  check (action in ('code', 'copy', 'password', 'create', 'update', 'delete', 'offline'));
+  check (action in ('code', 'copy', 'password', 'create', 'update', 'delete', 'offline', 'qr'));
 create index if not exists team_account_log_recent_idx on public.team_account_log (account_id, user_email, action, at desc);
 -- added later: SSO login links carry long query strings, 500 characters was too short
 alter table public.team_accounts drop constraint if exists team_accounts_url_check;
@@ -782,10 +784,7 @@ update public.ot_entries e set task = d.label
 
 -- ── accounts: show the OTP QR again ──────────────────────────────────────────
 -- the OTP secret, to scan it into another authenticator app: whoever may edit the account only (they could replace
--- it anyway); every look is logged as 'qr'
-alter table public.team_account_log drop constraint if exists team_account_log_action_check;
-alter table public.team_account_log add constraint team_account_log_action_check
-  check (action in ('code', 'copy', 'password', 'create', 'update', 'delete', 'offline', 'qr'));
+-- it anyway); every look is logged as 'qr' (allowed by team_account_log_action_check, with the accounts above)
 
 create or replace function public.acct_otp(aid uuid)
   returns table (system text, env text, username text, secret text, algorithm text, digits int, period int)
