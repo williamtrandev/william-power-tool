@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { Check, ChevronDown, Search, UserPlus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Avatar } from '../../components/ui';
+import { Avatar, Button } from '../../components/ui';
 import { personName, roleLabel, type BuildPerson, type TeamRole } from '../../lib/builds';
 
 interface Props {
@@ -20,6 +20,7 @@ export function PeopleField({ people, value, onChange, prefer, label, placeholde
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => {
@@ -44,12 +45,18 @@ export function PeopleField({ people, value, onChange, prefer, label, placeholde
       .filter((p) => !w || personName(p).toLowerCase().includes(w) || p.email.includes(w))
       .sort((a, b) => Number(b.team_role === prefer) - Number(a.team_role === prefer) || personName(a).localeCompare(personName(b), 'vi'));
   }, [people, q, prefer]);
+  const done = () => {
+    setOpen(false);
+    setQ('');
+    btnRef.current?.focus();
+  };
   const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
   const chosen = value.map((id) => byId.get(id) ?? { user_id: id, email: id });
 
   return (
     <div ref={ref} className="relative min-w-0">
       <button
+        ref={btnRef}
         type="button"
         aria-label={label}
         aria-haspopup="listbox"
@@ -88,7 +95,23 @@ export function PeopleField({ people, value, onChange, prefer, label, placeholde
           {people.length > 6 && (
             <label className="relative mb-1 flex items-center">
               <Search size={14} className="pointer-events-none absolute left-2.5 text-faint" />
-              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm người…" aria-label="Tìm người" className="focus-ring h-8 w-full rounded-lg bg-surface-2 pr-2 pl-8 text-[13px]" />
+              <input
+                autoFocus
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => {
+                  // Enter picks the only match, otherwise finishes
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  if (q.trim() && list.length === 1) {
+                    toggle(list[0].user_id);
+                    setQ('');
+                  } else done();
+                }}
+                placeholder="Tìm người… (Enter để xong)"
+                aria-label="Tìm người"
+                className="focus-ring h-8 w-full rounded-lg bg-surface-2 pr-2 pl-8 text-[13px]"
+              />
             </label>
           )}
           <div role="listbox" aria-label={label} aria-multiselectable="true" className="max-h-64 overflow-y-auto">
@@ -106,11 +129,26 @@ export function PeopleField({ people, value, onChange, prefer, label, placeholde
                   <Avatar src={p.avatar_url} name={p.full_name} email={p.email} size={24} />
                   <span className="min-w-0 flex-1 truncate">{personName(p)}</span>
                   <span className={clsx('shrink-0 rounded px-1.5 text-[10.5px] font-medium', p.team_role ? 'bg-surface-3 text-muted' : 'text-faint')}>{roleLabel(p.team_role)}</span>
-                  <Check size={14} className={clsx('shrink-0', !on && 'invisible')} />
+                  {/* a box, not a lone tick: several people can be picked */}
+                  <span className={clsx('grid size-4 shrink-0 place-items-center rounded border', on ? 'border-accent bg-accent text-white' : 'border-line-strong')}>
+                    {on && <Check size={12} strokeWidth={3} />}
+                  </span>
                 </button>
               );
             })}
             {!list.length && <p className="px-2 py-3 text-center text-[12.5px] text-muted">Không có ai khớp.</p>}
+          </div>
+          {/* picking keeps the list open for the next person; this says how to finish */}
+          <div className="mt-1 flex items-center gap-2 border-t border-line px-1 pt-1.5 pb-0.5">
+            <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{value.length ? `Đã chọn ${value.length}` : 'Chọn một hoặc nhiều người'}</span>
+            {!!value.length && (
+              <button type="button" onClick={() => onChange([])} className="focus-ring rounded px-1.5 text-[12px] text-muted hover:text-fg">
+                Bỏ chọn
+              </button>
+            )}
+            <Button size="sm" variant="primary" onClick={done}>
+              Xong
+            </Button>
           </div>
         </div>
       )}
