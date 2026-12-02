@@ -116,14 +116,14 @@ export function BuildEditor({ backend, initial, date, people, systems, me, admin
       }
     >
       <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-[150px_minmax(0,1fr)_170px]">
+        <div className="grid gap-3 sm:grid-cols-[220px_minmax(0,1fr)_170px]">
           <div>
             <Label>Hệ thống</Label>
             <input
               autoFocus={!initial}
               value={system}
               onChange={(e) => setSystem(e.target.value)}
-              placeholder={systemOf({ name, system: '' }) || 'SBB'}
+              placeholder={systemOf({ name, system: '' }) || 'Evoucher, SME, Watane…'}
               list="build-systems"
               aria-label="Hệ thống"
               className={field}
@@ -136,7 +136,7 @@ export function BuildEditor({ backend, initial, date, people, systems, me, admin
           </div>
           <div>
             <Label>Tên build</Label>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="SBB 1.4.0" aria-label="Tên build" className={field} />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Evoucher 2.3.0" aria-label="Tên build" className={field} />
           </div>
           <div>
             <Label>Ngày build</Label>
