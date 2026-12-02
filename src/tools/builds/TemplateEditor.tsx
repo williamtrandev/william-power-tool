@@ -6,7 +6,8 @@ import { Modal } from '../../components/Modal';
 import { Button, Segmented } from '../../components/ui';
 import type { Backend } from '../../lib/backend';
 import { personName, TEAM_ROLES, type BuildPerson, type OkrRow, type OkrTemplates, type TeamRole } from '../../lib/builds';
-import { DEFAULT_TEMPLATES, okrReport, roleFor, TEMPLATE_HELP } from './lib/okrTemplate';
+import { DEFAULT_TEMPLATES, okrReport, roleFor } from './lib/okrTemplate';
+import { TemplateHelp } from './TemplateHelp';
 
 interface Props {
   backend: Backend;
@@ -43,16 +44,19 @@ export function TemplateEditor({ backend, templates, rows, byId, period, admin, 
   })();
 
   const set = (body: string) => setDraft((d) => ({ ...d, [role]: body }));
-  // put a tag where the cursor is
-  const insert = (tag: string) => {
+  // put a tag where the cursor is; a block goes on lines of its own, the cursor left inside it
+  const insert = (text: string, block: boolean) => {
     const el = area.current;
-    if (!el || !admin) return;
-    const text = tag.replace('…', '\n\n');
+    if (!el) return;
+    const body = draft[role];
     const at = el.selectionStart;
-    set(draft[role].slice(0, at) + text + draft[role].slice(el.selectionEnd));
+    const lead = block && at > 0 && body[at - 1] !== '\n' ? '\n' : '';
+    const add = lead + text + (block ? '\n' : '');
+    set(body.slice(0, at) + add + body.slice(el.selectionEnd));
     requestAnimationFrame(() => {
       el.focus();
-      const caret = at + (tag.includes('…') ? tag.indexOf('…') + 1 : text.length);
+      // inside a block: at the end of its first line of content
+      const caret = block ? at + lead.length + text.indexOf('\n', text.indexOf('\n') + 1) : at + add.length;
       el.setSelectionRange(caret, caret);
     });
   };
@@ -143,24 +147,10 @@ export function TemplateEditor({ backend, templates, rows, byId, period, admin, 
         </div>
 
         <details className="group rounded-lg border border-line" open={admin}>
-          <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-medium text-fg-2 select-none">Các thẻ dùng được {admin && <span className="font-normal text-faint">· bấm để chèn vào chỗ con trỏ</span>}</summary>
-          <div className="grid gap-x-4 gap-y-3 border-t border-line px-3 py-2.5 sm:grid-cols-2">
-            {TEMPLATE_HELP.map((g) => (
-              <div key={g.where}>
-                <p className="mb-1 text-[11.5px] font-medium text-muted">{g.where}</p>
-                <ul className="space-y-0.5">
-                  {g.items.map(([tag, about]) => (
-                    <li key={tag} className="flex items-baseline gap-2 text-[12px]">
-                      <button type="button" disabled={!admin} onClick={() => insert(tag)} className="focus-ring shrink-0 rounded bg-surface-2 px-1.5 font-mono text-[11.5px] text-accent enabled:hover:bg-accent-soft disabled:text-fg-2">
-                        {tag}
-                      </button>
-                      <span className="text-muted">{about}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-medium text-fg-2 select-none">
+            Cách viết mẫu {admin && <span className="font-normal text-faint">· bấm một thẻ để chèn vào chỗ con trỏ</span>}
+          </summary>
+          <TemplateHelp row={row} period={period} byId={byId} onInsert={admin ? insert : undefined} />
         </details>
         {err && <p className="rounded-lg bg-error/10 px-3 py-2 text-[13px] text-error">{err}</p>}
       </div>

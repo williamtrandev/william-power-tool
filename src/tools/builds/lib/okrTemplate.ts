@@ -28,59 +28,72 @@ Số build đã test: {so_build}
 {/he_thong}`,
 };
 
-/** what a pattern may use, by where it is: shown next to the editor */
-export const TEMPLATE_HELP: { where: string; items: [string, string][] }[] = [
+export type HelpGroup = 'chung' | 'he_thong' | 'tinh_nang' | 'build';
+
+/**
+ * What a pattern may use, as the editor explains it: plain values usable anywhere, then each repeating block with a
+ * ready-made snippet to insert and the values it adds.
+ */
+export const TEMPLATE_HELP: { id: HelpGroup; title: string; about: string; block?: string; tags: [string, string][] }[] = [
   {
-    where: 'Ở mọi chỗ',
-    items: [
-      ['{ten}', 'tên người'],
-      ['{email}', 'email'],
-      ['{vai_tro}', 'Dev / QC'],
-      ['{thang}', 'Tháng 12/2026'],
-      ['{so_tinh_nang}', 'số tính năng đã làm'],
-      ['{so_build}', 'số build đã test'],
-      ['{so_he_thong}', 'số hệ thống tham gia'],
+    id: 'chung',
+    title: 'Thông tin chung',
+    about: 'Dùng ở bất kỳ đâu trong mẫu.',
+    tags: [
+      ['ten', 'tên người'],
+      ['vai_tro', 'Dev / QC'],
+      ['thang', 'tháng báo cáo'],
+      ['so_tinh_nang', 'tổng số tính năng đã làm'],
+      ['so_build', 'tổng số build đã test'],
+      ['so_he_thong', 'số hệ thống đã tham gia'],
+      ['email', 'email'],
     ],
   },
   {
-    where: 'Khối lặp',
-    items: [
-      ['{#he_thong}…{/he_thong}', 'mỗi hệ thống người đó tham gia'],
-      ['{#tinh_nang}…{/tinh_nang}', 'mỗi tính năng đã làm (trong hệ thống / build đang lặp)'],
-      ['{#build}…{/build}', 'mỗi build đã test (trong hệ thống đang lặp)'],
+    id: 'he_thong',
+    title: 'Lặp theo hệ thống',
+    about: 'Phần bên trong được viết lại cho từng hệ thống (SBB, Evoucher…) người đó tham gia.',
+    block: '{#he_thong}\n{he_thong} gồm các tính năng:\n{/he_thong}',
+    tags: [
+      ['he_thong', 'tên hệ thống'],
+      ['so_tinh_nang', 'số tính năng ở hệ thống này'],
+      ['so_build', 'số build đã test ở hệ thống này'],
     ],
   },
   {
-    where: 'Trong {#he_thong}',
-    items: [
-      ['{he_thong}', 'tên hệ thống'],
-      ['{so_tinh_nang}', 'số tính năng ở hệ thống này'],
-      ['{so_build}', 'số build đã test ở hệ thống này'],
+    id: 'tinh_nang',
+    title: 'Lặp theo tính năng',
+    about: 'Mỗi tính năng đã làm, một dòng. Đặt trong khối hệ thống thì chỉ lấy tính năng của hệ thống đó; trong khối build thì là tính năng của build.',
+    block: '{#tinh_nang}\n* {tinh_nang}\n{/tinh_nang}',
+    tags: [
+      ['tinh_nang', 'tên tính năng'],
+      ['build', 'build chứa nó'],
+      ['ngay', 'ngày build'],
+      ['dev', 'các dev làm'],
     ],
   },
   {
-    where: 'Trong {#tinh_nang}',
-    items: [
-      ['{tinh_nang}', 'tên tính năng'],
-      ['{build}', 'build chứa nó'],
-      ['{ngay}', 'ngày build'],
-      ['{he_thong}', 'hệ thống'],
-      ['{dev}', 'các dev làm'],
-    ],
-  },
-  {
-    where: 'Trong {#build}',
-    items: [
-      ['{build}', 'tên build'],
-      ['{ngay}', 'ngày build'],
-      ['{he_thong}', 'hệ thống'],
-      ['{so_tinh_nang}', 'số tính năng của build'],
-      ['{qc}', 'các QC test'],
-      ['{ghi_chu}', 'ghi chú'],
-      ['{#tinh_nang}…{/tinh_nang}', 'các tính năng của build'],
+    id: 'build',
+    title: 'Lặp theo build',
+    about: 'Mỗi build đã test — thường dùng cho QC. Đặt trong khối hệ thống thì chỉ lấy build của hệ thống đó.',
+    block: '{#build}\n* {build} ({ngay}) — {so_tinh_nang} tính năng\n{/build}',
+    tags: [
+      ['build', 'tên build'],
+      ['ngay', 'ngày build'],
+      ['so_tinh_nang', 'số tính năng của build'],
+      ['qc', 'các QC test'],
+      ['ghi_chu', 'ghi chú'],
     ],
   },
 ];
+
+/** what each tag gives for this person, from their first system / feature / build: shown next to the tag */
+export function tagSamples(r: OkrRow, period: string, byId: Map<string, BuildPerson>): Record<HelpGroup, Record<string, string>> {
+  const names = (ids: string[]) => ids.map((id) => personName(byId.get(id) ?? { email: id })).join(', ');
+  const s = scopes(r, period, names);
+  const str = (v?: Record<string, string | number>) => Object.fromEntries(Object.entries(v ?? {}).map(([k, x]) => [k, String(x)]));
+  return { chung: str(s.vars), he_thong: str(s.lists.he_thong()[0]?.vars), tinh_nang: str(s.lists.tinh_nang()[0]?.vars), build: str(s.lists.build()[0]?.vars) };
+}
 
 /** values and lists visible at one level; inner levels see outer values they do not override */
 interface Scope {
