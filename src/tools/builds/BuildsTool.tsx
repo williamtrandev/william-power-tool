@@ -96,25 +96,26 @@ export function BuildsTool({ active, backend, me, onToast }: Props) {
             <Button variant="ghost" size="icon" aria-label="Tải lại" title="Tải lại" onClick={load} disabled={loading}>
               <RefreshCw size={16} className={clsx(loading && 'animate-spin')} />
             </Button>
-            <Button onClick={() => setPatterns(true)} disabled={!builds} title="Mẫu báo cáo OKR của từng vai trò">
+            <Button data-tour="build-templates" onClick={() => setPatterns(true)} disabled={!builds} title="Mẫu báo cáo OKR của từng vai trò">
               <FileText size={15} />
               <span className="max-sm:hidden">Mẫu báo cáo</span>
               <span className="sm:hidden">Mẫu</span>
             </Button>
-            <Button onClick={() => setExporting(true)} disabled={!list.length} title="OKR của cả team hoặc người chỉ định: file .xlsx hoặc văn bản để dán">
+            <Button data-tour="build-export" onClick={() => setExporting(true)} disabled={!list.length} title="OKR của cả team hoặc người chỉ định: file .xlsx hoặc văn bản để dán">
               <FileSpreadsheet size={15} className="text-emerald-600 dark:text-emerald-400" />
               Xuất OKR
             </Button>
-            <Button variant="primary" onClick={() => openEditor(null)} disabled={!builds}>
+            <Button data-tour="build-add" variant="primary" onClick={() => openEditor(null)} disabled={!builds}>
               <Plus size={15} /> Thêm build
             </Button>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <MonthPicker month={month} onChange={setMonth} />
+          <MonthPicker month={month} onChange={setMonth} tour="build-month" />
           <div className="ml-auto">
             <Segmented
+              tour="build-view"
               label="Kiểu xem"
               value={view}
               onChange={setView}
@@ -132,7 +133,7 @@ export function BuildsTool({ active, backend, me, onToast }: Props) {
           </p>
         )}
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div data-tour="build-stats" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {cards.map(([label, v, unit], i) => (
             <div key={label} className={clsx('rounded-xl border px-4 py-3 max-sm:px-3 max-sm:py-2.5', i === 3 ? 'border-accent/25 bg-gradient-to-br from-accent-soft to-transparent' : 'border-line bg-surface')}>
               <p className="text-[11.5px] text-muted">{label}</p>
@@ -149,8 +150,16 @@ export function BuildsTool({ active, backend, me, onToast }: Props) {
             <Loader2 className="animate-spin" />
           </div>
         )}
-        {builds && view === 'builds' && <BuildList builds={list} byId={byId} meId={me.user_id} onEdit={openEditor} onAdd={() => openEditor(null)} />}
-        {builds && view === 'okr' && <OkrTable rows={rows} period={period} templates={templates} byId={byId} meId={me.user_id} onToast={onToast} />}
+        {builds && view === 'builds' && (
+          <div data-tour={list.length ? 'build-list' : undefined}>
+            <BuildList builds={list} byId={byId} meId={me.user_id} onEdit={openEditor} onAdd={() => openEditor(null)} />
+          </div>
+        )}
+        {builds && view === 'okr' && (
+          <div data-tour={rows.length ? 'build-okr' : undefined}>
+            <OkrTable rows={rows} period={period} templates={templates} byId={byId} meId={me.user_id} onToast={onToast} />
+          </div>
+        )}
       </div>
 
       {exporting && <BuildExportDialog month={month} builds={list} rows={rows} byId={byId} templates={templates} meId={me.user_id} onToast={onToast} onClose={() => setExporting(false)} />}

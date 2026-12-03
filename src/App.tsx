@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppHeader, MobileNav, TOOLS, type ToolId } from './components/AppHeader';
 import { SyncStatus } from './components/SyncStatus';
 import { LoadingScreen, LoginScreen, UnconfiguredScreen, WaitingScreen } from './components/auth/AuthScreens';
-import { ACCOUNT_STEPS, COMMAND_STEPS, LOG_STEPS, OT_STEPS, UTILS_STEPS } from './components/tour/steps';
+import { ACCOUNT_STEPS, BUILD_STEPS, COMMAND_STEPS, LOG_STEPS, OT_STEPS, UTILS_STEPS } from './components/tour/steps';
 import { Tour } from './components/tour/Tour';
 import { createBackend } from './lib/backend';
 import { fmtDateTime } from './lib/format';
@@ -123,7 +123,7 @@ export default function App() {
       <BuildsTool active={current === 'builds'} backend={backend!} me={auth.member} onToast={showToast} />
       {admin && <MembersTool active={current === 'members'} backend={backend!} me={auth.member} onToast={showToast} onPending={setPending} />}
       <MobileNav tool={current} admin={admin} pending={pending} onTool={pickTool} />
-      {tour && <Tour key={tour} steps={{ log: LOG_STEPS, utils: UTILS_STEPS, commands: COMMAND_STEPS, accounts: ACCOUNT_STEPS, ot: OT_STEPS, builds: [], members: [] }[tour]} onClose={closeTour} />}
+      {tour && <Tour key={tour} steps={{ log: LOG_STEPS, utils: UTILS_STEPS, commands: COMMAND_STEPS, accounts: ACCOUNT_STEPS, ot: OT_STEPS, builds: BUILD_STEPS, members: [] }[tour]} onClose={closeTour} />}
       <div
         role="status"
         aria-live="polite"

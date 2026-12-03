@@ -513,3 +513,69 @@ export const OT_STEPS: TourStep[] = [
     ),
   },
 ];
+
+export const BUILD_STEPS: TourStep[] = [
+  {
+    title: 'Build & OKR',
+    body: (
+      <>
+        Ghi các build trong tháng: build nào gồm tính năng gì, <b>dev nào làm</b>, <b>QC nào test</b>. Cuối tháng xuất OKR theo người: dev báo cáo <b>tính năng đã làm</b>, QC báo cáo <b>số build đã test</b>. Dev hay QC là vai trò mà admin đặt cho từng tài khoản ở tab <b>Thành viên</b>.
+      </>
+    ),
+  },
+  {
+    target: 'build-month',
+    title: 'Chọn tháng',
+    placement: 'bottom',
+    body: <>Mọi thứ trên trang tính theo tháng đang chọn. Cuối tháng, chọn đúng tháng cần báo cáo rồi xuất.</>,
+  },
+  {
+    target: 'build-add',
+    title: 'Thêm build',
+    placement: 'left',
+    body: (
+      <>
+        Điền <b>hệ thống</b> (Evoucher, SME, Watane… — bỏ trống thì lấy từ tên build), tên build và ngày. Chọn <b>QC</b> đã test (chọn được nhiều người), rồi liệt kê từng <b>tính năng</b> kèm dev làm tính năng đó. Có sẵn danh sách nhiều dòng thì dán vào ô tính năng, mỗi dòng thành một tính năng.
+      </>
+    ),
+  },
+  {
+    target: 'build-list',
+    title: 'Danh sách build',
+    placement: 'top',
+    show: () => has('build-list'),
+    body: <>Mỗi thẻ là một build: tính năng với dev làm, và QC ở dưới. Thẻ viền xanh là build có bạn tham gia. Bấm vào thẻ để sửa; ai cũng sửa được, chỉ admin xoá được build.</>,
+  },
+  {
+    target: 'build-stats',
+    title: 'Số liệu tháng',
+    placement: 'bottom',
+    body: <>Tổng build, tổng tính năng, số người tham gia, và con số của riêng bạn: tính năng đã làm nếu bạn là Dev, build đã test nếu bạn là QC.</>,
+  },
+  {
+    target: 'build-view',
+    title: 'OKR theo người',
+    placement: 'bottom',
+    body: (
+      <>
+        Chuyển sang <b>OKR theo người</b> để xem mỗi người đã làm gì trong tháng. Mở từng người ra thấy đúng đoạn báo cáo sẽ được copy; bấm biểu tượng copy bên cạnh để dán vào OKR.
+      </>
+    ),
+  },
+  {
+    target: 'build-templates',
+    title: 'Mẫu báo cáo',
+    placement: 'bottom',
+    body: (
+      <>
+        Mỗi vai trò một mẫu, dùng chung cả team. VD dev: <b>&lt;Hệ thống A&gt; gồm các tính năng:</b> rồi danh sách tính năng. Admin sửa mẫu, có phần xem thử trên dữ liệu thật và bảng hướng dẫn các thẻ; người khác chỉ xem.
+      </>
+    ),
+  },
+  {
+    target: 'build-export',
+    title: 'Xuất OKR',
+    placement: 'left',
+    body: <>Chọn <b>toàn bộ team</b> hoặc <b>người chỉ định</b> (một hay nhiều người), rồi tải file Excel hoặc copy văn bản. Excel có sheet OKR theo người và sheet danh sách build (mỗi tính năng một dòng).</>,
+  },
+];
